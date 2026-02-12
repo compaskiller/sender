@@ -1,19 +1,19 @@
 import json
 import time
-import asyncio
 from celery import Celery
 from telethon.sync import TelegramClient
 from telethon.sessions import StringSession
-from telethon.errors import FloodWaitError, SessionPasswordNeededError
-from telethon import functions, types
+from telethon.errors import FloodWaitError
 import socks
-from app import app, db
-from models import Account, Campaign, Contact
 
-celery = Celery('tasks', broker=app.config['CELERY_BROKER_URL'], backend=app.config['CELERY_RESULT_BACKEND'])
+# Только создание экземпляра Celery, без импорта app/db здесь
+celery = Celery('tasks')
 
 @celery.task
 def send_campaign(campaign_id):
+    from app import app, db
+    from models import Account, Campaign, Contact
+
     with app.app_context():
         campaign = Campaign.query.get(campaign_id)
         if not campaign:
@@ -50,7 +50,6 @@ def send_campaign(campaign_id):
             session = StringSession(account.session)
             proxy = None
             if account.proxy:
-                # socks5://user:pass@ip:port или socks5://ip:port
                 p = account.proxy.replace('socks5://', '').split('@')
                 if len(p) == 2:
                     auth, host_port = p
@@ -65,13 +64,13 @@ def send_campaign(campaign_id):
                                     proxy=proxy, connection_retries=None)
 
             try:
-                client.start()  # подключается, если сессия готова — ок
+                client.start()
                 client.send_message(contact, campaign.message)
                 stats['sent'] += 1
             except FloodWaitError as e:
                 stats['flood_wait'] += 1
                 stats['errors'] += 1
-                time.sleep(min(e.seconds, 300))  # не больше 5 мин
+                time.sleep(min(e.seconds, 300))
             except Exception as e:
                 stats['errors'] += 1
             finally:
@@ -81,20 +80,34 @@ def send_campaign(campaign_id):
             campaign.stats = json.dumps(stats)
             db.session.commit()
 
-            time.sleep(4 + acc_idx % 3)  # случайная задержка 4–6 сек
+            time.sleep(4 + acc_idx % 3)
 
         campaign.status = 'done' if stats['errors'] == 0 else 'error'
         db.session.commit()
 
+
 @celery.task
 def parse_contacts(chat, account_id):
+    from app import app, db
+    from models import Account, Contact
+
     with app.app_context():
         account = Account.query.get(account_id)
         if not account:
             return
 
         session = StringSession(account.session)
-        proxy = None  # аналогично выше, если нужно — добавь парсинг proxy
+        proxy = None
+        if account.proxy:
+            p = account.proxy.replace('socks5://', '').split('@')
+            if len(p) == 2:
+                auth, host_port = p
+                user, passw = auth.split(':') if ':' in auth else (None, None)
+                host, port = host_port.split(':')
+            else:
+                host, port = p[0].split(':')
+                user = passw = None
+            proxy = (socks.SOCKS5, host, int(port), True, user, passw)
 
         client = TelegramClient(session, app.config['API_ID'], app.config['API_HASH'], proxy=proxy)
         client.connect()
