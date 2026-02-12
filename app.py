@@ -1,6 +1,6 @@
 import os
 import json
-from flask import Flask, render_template, request, jsonify, redirect, url_for
+from flask import Flask, render_template, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from dotenv import load_dotenv
 from telethon.sessions import StringSession
@@ -26,6 +26,8 @@ app.config['ALLOWED_EXTENSIONS'] = {'csv', 'txt'}
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
 db.init_app(app)
+
+# Важно: конфиг для Celery должен быть после создания celery в tasks.py
 celery.conf.update(app.config)
 
 with app.app_context():
@@ -54,7 +56,7 @@ def add_account():
 
         if not client.is_user_authorized():
             client.send_code_request(phone)
-            code = input(f"Введите код из Telegram для {phone}: ")  # ← консоль!
+            code = input(f"Введите код из Telegram для {phone}: ")
             try:
                 client.sign_in(phone, code)
             except SessionPasswordNeededError:
