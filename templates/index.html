@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Telegram Рассылки</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h1, h2 { color: #333; }
+        form { margin-bottom: 30px; }
+        input, textarea, select { margin: 8px 0; padding: 8px; width: 300px; }
+        button { padding: 10px 20px; background: #4CAF50; color: white; border: none; cursor: pointer; }
+        button:hover { background: #45a049; }
+        ul { list-style: none; padding: 0; }
+        li { margin: 10px 0; padding: 10px; background: #f9f9f9; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+
+<h1>Управление рассылками в Telegram</h1>
+
+<h2>1. Добавить аккаунт</h2>
+<form action="/add_account" method="POST">
+    <input name="phone" placeholder="+79123456789" required>
+    <input name="proxy" placeholder="socks5://user:pass@ip:port (опционально)">
+    <button type="submit">Добавить</button>
+</form>
+
+<h2>2. Создать рассылку</h2>
+<form action="/create_campaign" method="POST" enctype="multipart/form-data">
+    <input name="name" placeholder="Название рассылки" required>
+    <textarea name="message" placeholder="Текст сообщения" rows="4" required></textarea>
+    <input type="file" name="contacts" accept=".csv,.txt" required>
+    <br>
+    <label>Аккаунты (можно несколько — для ротации):</label><br>
+    <select name="accounts" multiple size="5">
+        {% for acc in accounts %}
+            <option value="{{ acc.id }}">{{ acc.phone }} {% if acc.proxy %}(proxy){% endif %}</option>
+        {% endfor %}
+    </select>
+    <br>
+    <button type="submit">Запустить рассылку</button>
+</form>
+
+<h2>3. Парсинг контактов из чата/группы/канала</h2>
+<form action="/parse_contacts" method="POST">
+    <input name="chat" placeholder="@username или ID чата" required>
+    <select name="account_id" required>
+        {% for acc in accounts %}
+            <option value="{{ acc.id }}">{{ acc.phone }}</option>
+        {% endfor %}
+    </select>
+    <button type="submit">Запустить парсинг</button>
+</form>
+
+<h2>Текущие рассылки</h2>
+<ul>
+    {% for camp in campaigns %}
+        <li>
+            <strong>{{ camp.name }}</strong><br>
+            Статус: {{ camp.status }} | Прогресс: {{ camp.progress }} / {{ camp.total }}<br>
+            <a href="/stats/{{ camp.id }}" target="_blank">Посмотреть статистику</a>
+        </li>
+    {% else %}
+        <li>Нет активных рассылок</li>
+    {% endfor %}
+</ul>
+
+<h2>Аккаунты</h2>
+<ul>
+    {% for acc in accounts %}
+        <li>{{ acc.phone }} {% if acc.proxy %} — с прокси{% endif %}</li>
+    {% else %}
+        <li>Нет добавленных аккаунтов</li>
+    {% endfor %}
+</ul>
+
+</body>
+</html>
