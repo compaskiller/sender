@@ -4,5 +4,5 @@ celery==5.4.0
 redis==5.0.8
 python-dotenv==1.0.1
 telethon==1.36.0
-python-socks[asyncio]==2.5.1
+PySocks==1.7.1
 gunicorn==23.0.0
